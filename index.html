@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stavím.cz – AI poradce na všechno kolem stavby</title>
+<meta name="description" content="Zeptej se AI stavebního poradce na cokoliv: rekonstrukce, materiály, zateplení, povolení, rozpočty. Odpověď hned, česky a srozumitelně.">
+<meta property="og:title" content="Stavím.cz – AI stavební poradce">
+<meta property="og:description" content="Rekonstrukce, materiály, zateplení, povolení, rozpočty. Zeptej se a dostaneš odpověď hned.">
+<meta name="theme-color" content="#1c1b19">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23ff6a13'/><path d='M14 44 32 16l18 28z' fill='none' stroke='%231c1b19' stroke-width='6' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<style>
+  :root{
+    --ink:#1c1b19; --ink-2:#4a4741; --muted:#8a857b;
+    --paper:#f4f1ea; --card:#fffdf8; --line:#e2ddd1;
+    --accent:#ff6a13; --accent-ink:#c44c05; --accent-soft:#fff0e6;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:Inter,system-ui,sans-serif; color:var(--ink); background:var(--paper);
+    background-image:
+      linear-gradient(rgba(28,27,25,.045) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(28,27,25,.045) 1px,transparent 1px);
+    background-size:28px 28px;
+    display:flex; flex-direction:column; min-height:100dvh;
+  }
+  header{
+    position:sticky; top:0; z-index:5; background:rgba(244,241,234,.9); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .bar{max-width:860px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:12px}
+  .logo{display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink)}
+  .logo svg{width:34px; height:34px; flex:none}
+  .logo b{font-family:Archivo,sans-serif; font-weight:900; font-size:22px; letter-spacing:-.02em}
+  .logo b span{color:var(--accent)}
+  .tag{margin-left:auto; font-size:13px; color:var(--ink-2); display:flex; align-items:center; gap:8px}
+  .dot{width:8px; height:8px; border-radius:50%; background:#2bb36b; box-shadow:0 0 0 4px rgba(43,179,107,.15)}
+  #newchat{
+    margin-left:8px; border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:7px 12px; font:500 13px Inter,sans-serif; cursor:pointer; display:none;
+  }
+  #newchat:hover{border-color:var(--ink)}
+
+  main{flex:1; width:100%; max-width:860px; margin:0 auto; padding:0 20px 150px}
+
+  .hero{padding:56px 0 24px}
+  .hazard{
+    display:inline-flex; align-items:center; gap:8px; font:700 12px Archivo,sans-serif; text-transform:uppercase;
+    letter-spacing:.08em; color:var(--ink); background:var(--card); border:1px solid var(--line);
+    padding:6px 12px 6px 6px; border-radius:999px;
+  }
+  .hazard i{
+    width:26px; height:14px; border-radius:999px; display:inline-block;
+    background:repeating-linear-gradient(-45deg,var(--accent) 0 5px,var(--ink) 5px 10px);
+  }
+  h1{
+    font-family:Archivo,sans-serif; font-weight:900; font-size:clamp(38px,6.4vw,64px);
+    line-height:.98; letter-spacing:-.035em; margin:18px 0 14px;
+  }
+  h1 em{font-style:normal; color:var(--accent)}
+  .lead{font-size:18px; color:var(--ink-2); max-width:600px; line-height:1.55; margin:0 0 28px}
+  .chips{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+  .chip{
+    text-align:left; border:1px solid var(--line); background:var(--card); border-radius:14px;
+    padding:14px 16px; font:500 15px/1.35 Inter,sans-serif; color:var(--ink); cursor:pointer;
+    transition:transform .12s, border-color .12s, box-shadow .12s;
+  }
+  .chip small{display:block; font:700 11px Archivo,sans-serif; text-transform:uppercase; letter-spacing:.08em; color:var(--accent-ink); margin-bottom:4px}
+  .chip:hover{transform:translateY(-2px); border-color:var(--ink); box-shadow:0 6px 0 -2px var(--ink)}
+
+  #chat{display:flex; flex-direction:column; gap:18px; padding-top:28px}
+  .msg{display:flex; gap:12px; align-items:flex-start}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:100%; line-height:1.6; font-size:16px}
+  .user .bubble{
+    background:var(--ink); color:#fff; padding:12px 16px; border-radius:18px 18px 4px 18px; max-width:80%;
+    white-space:pre-wrap; word-wrap:break-word;
+  }
+  .bot .bubble{
+    background:var(--card); border:1px solid var(--line); padding:16px 20px; border-radius:4px 18px 18px 18px;
+    flex:1; min-width:0;
+  }
+  .avatar{
+    width:34px; height:34px; border-radius:10px; background:var(--accent); flex:none; display:grid; place-items:center;
+  }
+  .avatar svg{width:20px; height:20px}
+  .bubble p{margin:0 0 .75em} .bubble p:last-child{margin-bottom:0}
+  .bubble h1,.bubble h2,.bubble h3{font-family:Archivo,sans-serif; letter-spacing:-.01em; line-height:1.2; margin:1em 0 .45em}
+  .bubble h1{font-size:21px} .bubble h2{font-size:19px} .bubble h3{font-size:17px}
+  .bubble h1:first-child,.bubble h2:first-child,.bubble h3:first-child{margin-top:0}
+  .bubble ul,.bubble ol{margin:0 0 .75em; padding-left:1.3em} .bubble li{margin:.25em 0}
+  .bubble strong{font-weight:600}
+  .bubble code{background:#f1ece2; padding:.1em .35em; border-radius:5px; font-size:.92em}
+  .bubble table{border-collapse:collapse; width:100%; margin:.6em 0 1em; font-size:14.5px; display:block; overflow-x:auto}
+  .bubble th,.bubble td{border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top}
+  .bubble th{background:#f6f2ea; font-weight:600}
+  .bubble a{color:var(--accent-ink)}
+  .bubble blockquote{margin:0 0 .75em; padding:.2em 0 .2em 14px; border-left:3px solid var(--accent); color:var(--ink-2)}
+  .err{color:#b3261e}
+  .typing{display:inline-flex; gap:5px; padding:4px 0}
+  .typing span{width:7px; height:7px; border-radius:50%; background:var(--muted); animation:b 1s infinite ease-in-out}
+  .typing span:nth-child(2){animation-delay:.15s} .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,80%,100%{opacity:.3; transform:translateY(0)} 40%{opacity:1; transform:translateY(-3px)}}
+
+  .composer{
+    position:fixed; left:0; right:0; bottom:0; z-index:6;
+    background:linear-gradient(to top,var(--paper) 70%,rgba(244,241,234,0));
+    padding:24px 20px calc(14px + env(safe-area-inset-bottom));
+  }
+  form{
+    max-width:820px; margin:0 auto; display:flex; gap:10px; align-items:flex-end;
+    background:var(--card); border:1.5px solid var(--ink); border-radius:20px; padding:8px 8px 8px 16px;
+    box-shadow:0 6px 0 -1px var(--ink);
+  }
+  textarea{
+    flex:1; border:0; outline:0; resize:none; background:transparent; font:16px/1.5 Inter,sans-serif; color:var(--ink);
+    max-height:200px; padding:8px 0;
+  }
+  textarea::placeholder{color:var(--muted)}
+  #send{
+    flex:none; width:44px; height:44px; border:0; border-radius:14px; background:var(--accent); cursor:pointer;
+    display:grid; place-items:center; transition:background .12s;
+  }
+  #send:hover{background:var(--accent-ink)}
+  #send:disabled{background:#d8d2c5; cursor:default}
+  #send svg{width:20px; height:20px}
+  .fine{max-width:820px; margin:8px auto 0; font-size:12px; color:var(--muted); text-align:center}
+
+  @media (max-width:600px){
+    .chips{grid-template-columns:1fr}
+    .tag span.t{display:none}
+    .hero{padding-top:36px}
+    .user .bubble{max-width:90%}
+    .avatar{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="/" aria-label="Stavím.cz">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#ff6a13"/><path d="M14 44 32 16l18 28z" fill="none" stroke="#1c1b19" stroke-width="6" stroke-linejoin="round"/></svg>
+      <b>stavím<span>.cz</span></b>
+    </a>
+    <div class="tag"><i class="dot"></i><span class="t">AI poradce je online</span></div>
+    <button id="newchat" type="button">Nový dotaz</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="hero">
+    <span class="hazard"><i></i>AI stavební poradce</span>
+    <h1>Stavíš, opravuješ,<br>nebo jen <em>přemýšlíš?</em></h1>
+    <p class="lead">Zeptej se na cokoliv kolem stavby: od základů po střechu, od povolení po rozpočet. Odpověď máš hned, česky a srozumitelně.</p>
+    <div class="chips">
+      <button class="chip" type="button"><small>Povolení</small>Potřebuju stavební povolení na pergolu u rodinného domu?</button>
+      <button class="chip" type="button"><small>Zateplení</small>Jak zateplit starý cihlový dům a kolik to zhruba stojí?</button>
+      <button class="chip" type="button"><small>Rekonstrukce</small>V jakém pořadí dělat rekonstrukci bytu v paneláku?</button>
+      <button class="chip" type="button"><small>Vlhkost</small>Ve sklepě mi vlhnou zdi a opadává omítka. Co s tím?</button>
+    </div>
+  </section>
+  <section id="chat" aria-live="polite"></section>
+</main>
+
+<div class="composer">
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="Napiš svou stavební otázku…" aria-label="Tvoje otázka"></textarea>
+    <button id="send" type="submit" aria-label="Odeslat" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1c1b19" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+  <p class="fine">AI se může mýlit. U statiky, elektra, plynu a povolení vždy ověř u odborníka nebo na stavebním úřadě.</p>
+</div>
+
+<script>
+(() => {
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+  const chat = document.getElementById("chat");
+  const hero = document.getElementById("hero");
+  const newchat = document.getElementById("newchat");
+  const history = [];
+  let busy = false;
+
+  const avatar = '<div class="avatar"><svg viewBox="0 0 64 64"><path d="M10 48 32 12l22 36z" fill="none" stroke="#1c1b19" stroke-width="7" stroke-linejoin="round"/></svg></div>';
+
+  function render(md) {
+    try {
+      if (window.marked && window.DOMPurify) {
+        return DOMPurify.sanitize(marked.parse(md, { breaks: true }));
+      }
+    } catch (e) {}
+    const d = document.createElement("div"); d.textContent = md;
+    return d.innerHTML.replace(/\n/g, "<br>");
+  }
+
+  function addMsg(role, html) {
+    const el = document.createElement("div");
+    el.className = "msg " + role;
+    el.innerHTML = (role === "bot" ? avatar : "") + '<div class="bubble"></div>';
+    const bubble = el.querySelector(".bubble");
+    if (role === "user") bubble.textContent = html; else bubble.innerHTML = html;
+    chat.appendChild(el);
+    return bubble;
+  }
+
+  function scrollDown() { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
+
+  function autosize() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 200) + "px";
+    send.disabled = busy || !input.value.trim();
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true;
+    hero.style.display = "none";
+    newchat.style.display = "inline-block";
+    history.push({ role: "user", content: text });
+    addMsg("user", text);
+    input.value = ""; autosize();
+    const bubble = addMsg("bot", '<span class="typing"><span></span><span></span><span></span></span>');
+    scrollDown();
+
+    let answer = "";
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+      });
+      if (!res.ok || !res.body) {
+        let msg = "Něco se pokazilo. Zkus to prosím znovu.";
+        try { const j = await res.json(); if (j.error) msg = j.error; } catch (e) {}
+        throw new Error(msg);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let last = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        answer += dec.decode(value, { stream: true });
+        const now = performance.now();
+        if (now - last > 60) { bubble.innerHTML = render(answer); last = now; }
+      }
+      answer += dec.decode();
+      if (!answer.trim()) throw new Error("Poradce nevrátil žádnou odpověď. Zkus to znovu.");
+      bubble.innerHTML = render(answer);
+      history.push({ role: "assistant", content: answer });
+    } catch (err) {
+      history.pop();
+      bubble.innerHTML = '<span class="err">' + (err.message || "Chyba spojení.") + "</span>";
+    } finally {
+      busy = false; autosize(); input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); }
+  });
+  document.querySelectorAll(".chip").forEach((c) =>
+    c.addEventListener("click", () => ask(c.childNodes[1].textContent)));
+  newchat.addEventListener("click", () => {
+    if (busy) return;
+    history.length = 0; chat.innerHTML = "";
+    hero.style.display = ""; newchat.style.display = "none";
+    window.scrollTo({ top: 0 }); input.focus();
+  });
+})();
+</script>
+</body>
+</html>

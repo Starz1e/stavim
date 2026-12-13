@@ -1,0 +1,10 @@
+{
+  "name": "stavim-cz",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stavím.cz – AI poradce na stavební otázky",
+  "engines": {
+    "node": ">=20"
+  }
+}
