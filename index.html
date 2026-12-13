@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="/vendor/marked.min.js"></script>
-<script src="/vendor/purify.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
 <style>
   :root{
     --ink:#1c1b19; --ink-2:#4a4741; --muted:#8a857b;
@@ -145,7 +145,7 @@
 <body>
 <header>
   <div class="bar">
-    <a class="logo" href="/" aria-label="Stavím.cz">
+    <a class="logo" href="./" aria-label="Stavím.cz">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#ff6a13"/><path d="M14 44 32 16l18 28z" fill="none" stroke="#1c1b19" stroke-width="6" stroke-linejoin="round"/></svg>
       <b>stavím<span>.cz</span></b>
     </a>
@@ -234,7 +234,7 @@
 
     let answer = "";
     try {
-      const res = await fetch("/api/chat", {
+      const res = await fetch(window.STAVIM_API || "/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ messages: history }),

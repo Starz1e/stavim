@@ -6,7 +6,7 @@ const MAX_TOKENS = Number(process.env.MAX_TOKENS || 1500);
 const MAX_TURNS = 20; // kolik posledních zpráv posíláme modelu
 const MAX_CHARS = 4000; // max. délka jedné zprávy od uživatele
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ||
-  "https://stavim.cz,https://www.stavim.cz")
+  "https://stavim.cz,https://www.stavim.cz,https://tomas-jasek.art,https://www.tomas-jasek.art")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
@@ -35,15 +35,34 @@ function json(status, data, headers = {}) {
   });
 }
 
-function originAllowed(origin) {
+function originAllowed(origin, request) {
   if (!origin) return true; // stejné-origin požadavky některé prohlížeče posílají bez Origin
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   try {
-    const host = new URL(origin).hostname;
-    return host.endsWith(".vercel.app") || host === "localhost" || host === "127.0.0.1";
+    const host = new URL(origin).host;
+    if (host === request.headers.get("host")) return true; // stránka na stejné doméně jako API
+    const name = new URL(origin).hostname;
+    return name.endsWith(".vercel.app") || name === "localhost" || name === "127.0.0.1";
   } catch {
     return false;
   }
+}
+
+// CORS – aby stránka na jiné doméně (např. tomas-jasek.art/stavim) mohla volat API na Vercelu
+function corsHeaders(request) {
+  const origin = request.headers.get("origin");
+  if (!origin || !originAllowed(origin, request)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, GET, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "access-control-max-age": "86400",
+    vary: "Origin",
+  };
+}
+
+export function OPTIONS(request) {
+  return new Response(null, { status: 204, headers: corsHeaders(request) });
 }
 
 function cleanMessages(raw) {
@@ -73,19 +92,20 @@ function cleanMessages(raw) {
 
 export async function POST(request) {
   const origin = request.headers.get("origin");
-  if (!originAllowed(origin)) return json(403, { error: "Nepovolený původ požadavku." });
+  if (!originAllowed(origin, request)) return json(403, { error: "Nepovolený původ požadavku." });
+  const cors = corsHeaders(request);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return json(500, { error: "Na serveru chybí ANTHROPIC_API_KEY." });
+  if (!apiKey) return json(500, { error: "Na serveru chybí ANTHROPIC_API_KEY." }, cors);
 
   let body;
   try {
     body = await request.json();
   } catch {
-    return json(400, { error: "Neplatný požadavek." });
+    return json(400, { error: "Neplatný požadavek." }, cors);
   }
   const messages = cleanMessages(body && body.messages);
-  if (!messages) return json(400, { error: "Chybí otázka." });
+  if (!messages) return json(400, { error: "Chybí otázka." }, cors);
 
   const payload = {
     model: MODEL,
@@ -110,7 +130,7 @@ export async function POST(request) {
       body: JSON.stringify(payload),
     });
   } catch {
-    return json(502, { error: "Nepodařilo se spojit s AI službou." });
+    return json(502, { error: "Nepodařilo se spojit s AI službou." }, cors);
   }
 
   if (!upstream.ok || !upstream.body) {
@@ -120,7 +140,7 @@ export async function POST(request) {
       upstream.status === 429 || upstream.status === 529
         ? "Poradce je teď přetížený, zkus to prosím za chvíli."
         : "AI služba vrátila chybu.";
-    return json(502, { error: msg });
+    return json(502, { error: msg }, cors);
   }
 
   // Převod SSE streamu Anthropic → čistý textový stream pro prohlížeč
@@ -170,6 +190,7 @@ export async function POST(request) {
 
   return new Response(stream, {
     headers: {
+      ...cors,
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
